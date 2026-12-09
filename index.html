@@ -258,6 +258,10 @@ body:not(.admin) .phone{border-width:0;box-shadow:0 10px 30px rgba(61,43,31,.12)
 .lock .err{color:var(--alert,#b4532a);min-height:1.4em;margin:4px 0}
 body.admin:not(.unlocked) .owner>:not(.lock){display:none!important}
 body.unlocked .owner>.lock{display:none}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;transition:.25s;background:var(--ink,#3d2b1f);color:#fff8ee;padding:10px 18px;border-radius:999px;z-index:70;pointer-events:none;font-weight:600}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+body.cloud #rst,body.cloud #pinChg{display:none}
 </style>
 </head>
 <body data-view="customer">
@@ -275,7 +279,7 @@ body.unlocked .owner>.lock{display:none}
   </section>
 
   <section class="owner" aria-label="מסך בעל העגלה">
-    <div class="box lock" id="lock"><h2 id="lockH">כניסה לבעל העגלה</h2><p class="hint" id="lockP"></p><input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-labelledby="lockH"><div class="err" id="lockE" role="alert"></div><button class="pri" id="lockGo">כניסה</button></div>
+    <div class="box lock" id="lock"><h2 id="lockH">כניסה לבעל העגלה</h2><p class="hint" id="lockP"></p><input id="lmail" type="email" autocomplete="username" placeholder="אימייל" aria-label="אימייל" style="max-width:260px;margin:12px auto 0;display:none"><input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-labelledby="lockH"><div class="err" id="lockE" role="alert"></div><button class="pri" id="lockGo">כניסה</button></div>
     <nav class="otabs" role="tablist" aria-label="מסך המנהל">
       <button role="tab" data-ot="orders">הזמנות<span class="bdg" id="b-orders"></span></button><button role="tab" data-ot="menu">תפריט</button><button role="tab" data-ot="inv">מלאי וספקים<span class="bdg warnb" id="b-inv"></span></button><button role="tab" data-ot="reports">דוחות</button><button role="tab" data-ot="settings">הגדרות</button>
     </nav>
@@ -410,6 +414,12 @@ const STOP=['של','עם','לפי','גדול','קטן','למשקה','בתוספ�
 const kwOf=m=>[...new Set([...String(m.name).split(/\s+/).map(norm).filter(w=>w.length>=2&&!STOP.includes(w)),...(m.kw||[]).map(norm)])];
 const MILK={regular:'חלב רגיל',soy:'חלב סויה',almond:'חלב שקדים',oat:'חלב שיבולת שועל'};
 const GOAL=8, KEY='chavaLive1';
+/* shared orders: fill in the Supabase project URL and anon public key to connect */
+const CLOUD_URL='',CLOUD_KEY='';
+const CLOUD=!!(CLOUD_URL&&CLOUD_KEY);
+const SHARED=['hidden','groups','itemGroups','edits','recipes','feat','happy','photos','custom','nextProd','inv'];
+let sb=null,cloudReady=null,ownerLive=false,pollT=null,saveT=null,lastSettings='';
+
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ils=n=>'₪'+n;
 const normPhone=p=>String(p||'').replace(/\D/g,'');
@@ -495,7 +505,7 @@ S.groups=S.groups||GROUPS0();S.itemGroups=S.itemGroups||{};S.edits=S.edits||{};S
 S.feat={...FEAT0,...(S.feat||{})};S.happy=S.happy||{from:15,to:17,pct:15};S.photos=S.photos||{};S.sold=S.sold||{};S.byHour=S.byHour||{};S.cust.recent=S.cust.recent||[];
 const F=k=>!!S.feat[k];
 rebuild();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};if(CLOUD&&ownerLive)pushSettings()};
 function consume(items){const u=usageOf(items),I=S.inv;
  for(const [k,v] of Object.entries(u)){I.stock[k]=r2(Math.max(0,(I.stock[k]||0)-v));I.used[k]=r2((I.used[k]||0)+v)}}
 /* availability: hidden by the owner = not on the menu at all; out of stock = shown as "אזל" */
@@ -644,7 +654,7 @@ function renderPhone(){
  ${m?stampsHTML(m):''}`;
  const ph=document.getElementById('ph'),nm=document.getElementById('nm'),tx=document.getElementById('tx');
  ph.oninput=()=>{c.phone=ph.value;const ok=phoneOk(ph.value),sd=document.getElementById('send');if(sd)sd.disabled=!(c.cart.length&&ok);document.getElementById('phh').textContent=ok?'':'צריך טלפון כדי לשלוח הזמנה, למקרה שנצטרך ליצור קשר';save()};
- ph.onchange=()=>{c.phone=ph.value;S.thanks='';save();renderPhone()};
+ ph.onchange=()=>{c.phone=ph.value;S.thanks='';save();renderPhone();if(CLOUD)cloudCustomer(ph.value)};
  nm.oninput=()=>{c.name=nm.value;const mm=member();if(mm)mm.name=nm.value||mm.name;save()};
  tx.oninput=()=>{c.text=tx.value;save()};
  document.getElementById('parse').onclick=async e=>{if(!tx.value.trim())return;e.target.disabled=true;document.getElementById('aist').textContent='מכין את ההזמנה…';
@@ -658,7 +668,7 @@ function renderPhone(){
   c.ai=out.length?`הוספתי מה שיש. אזל כרגע: ${out.join(', ')}.`:'הוספתי את ההזמנה הקודמת שלך, אפשר לשנות לפני השליחה.';save();renderPhone()});
  pb.querySelectorAll('[data-fadd]').forEach(b=>b.onclick=()=>{const f=favs[+b.dataset.fadd];const out=addToCart([{...f,qty:1}]);c.ai=out.length?`${out[0]} אזל כרגע.`:'';save();renderPhone()});
  pb.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{const it=c.cart[+b.dataset.fav],k=favKey(it);m.fav=m.fav||[];
-  if(m.fav.some(f=>favKey(f)===k))m.fav=m.fav.filter(f=>favKey(f)!==k);else{const {qty,...cfg}=it;m.fav=[cfg,...m.fav].slice(0,6)}save();renderPhone()});
+  if(m.fav.some(f=>favKey(f)===k))m.fav=m.fav.filter(f=>favKey(f)!==k);else{const {qty,...cfg}=it;m.fav=[cfg,...m.fav].slice(0,6)}save();if(CLOUD)cloudFav(m);renderPhone()});
  pb.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const it=c.cart[+b.dataset.q];it.qty+= +b.dataset.d;if(it.qty<1)c.cart.splice(+b.dataset.q,1);save();renderPhone()});
  pb.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{addToCart([{id:b.dataset.add,qty:1}]);save();renderPhone()});
  pb.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{curCat=b.dataset.cat;renderPhone();pb.querySelector(`[data-cat="${curCat}"]`)?.focus()});
@@ -686,6 +696,7 @@ function placeOrder(){
  const c=C();if(!c.cart.length)return;if(!phoneOk(c.phone)){const ph=document.getElementById('ph');ph?.focus();ph?.setAttribute('aria-invalid','true');return}
  const m=member(),t=cartTotals();const phone=normPhone(c.phone);
  const name=(m?m.name:c.name).trim()||'אורח/ת';
+ if(CLOUD){cloudPlace(c,t,name,phone,!!t.disc);return}
  if(phone&&!m&&phone.length>=9)S.members[phone]={name,stamps:0,free:0,hist:[],last:[],fav:[]};
  const mm=S.members[phone];if(mm&&t.disc)mm.free=0;
  const o={n:S.next++,name,phone,items:c.cart,status:'new',t:Date.now(),total:t.pay};
@@ -729,13 +740,14 @@ function renderBoard(){
  document.getElementById('mem').innerHTML=mem.map(([p,m])=>`<li><span>${esc(m.name)}</span><span>${m.free?'משקה חינם ממתין':m.stamps+'/'+GOAL+' חותמות'}</span></li>`).join('')||'<li class="empty">לקוחות שיזינו טלפון בהזמנה יופיעו כאן</li>';
 }
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.18].forEach((d,i)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=i?1046:784;g.gain.setValueAtTime(.18,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.connect(g).connect(a.destination);o.start(a.currentTime+d);o.stop(a.currentTime+d+.32)})}catch(e){}}
-function advance(n){const o=S.orders.find(x=>x.n===n);if(!o)return;
+function advance(n){const o=S.orders.find(x=>x.n===n);if(!o)return;const prev=o.status;
  if(o.status==='new')o.status='making';
  else if(o.status==='making'){o.status='ready';o.readyAt=Date.now();o.total=o.total??o.items.reduce((a,it)=>a+linePrice(it),0);
   S.served++;S.revenue+=o.total;S.waitSum+=o.readyAt-o.t;
   const m=S.members[o.phone];if(m){m.stamps++;m.hist.push(...o.items.filter(it=>isDrink(it.id)).map(it=>{const {qty,notes,...cfg}=it;return cfg}));m.hist=m.hist.slice(-20);if(m.stamps>=GOAL){m.stamps=0;m.free=1}}
   if(o.n===S.me&&F('alert')){beep();try{navigator.vibrate?.([200,100,200])}catch(e){}}}
- else if(o.status==='ready'){o.status='done';if(o.n===S.me){S.me=null;S.thanks='תודה ובתיאבון! מחכים לך בפעם הבאה.'}S.orders=S.orders.filter(x=>x.status!=='done'||x.n>S.next-30)}
+ else if(o.status==='ready'){o.status='done';if(o.n===S.me){S.me=null;S.thanks='תודה ובתיאבון! מחכים לך בפעם הבאה.'}if(!CLOUD)S.orders=S.orders.filter(x=>x.status!=='done'||x.n>S.next-30)}
+ if(CLOUD&&ownerLive){cloudAdvance(o,prev);return}
  save();renderAll()}
 let armed=0;const rst=document.getElementById('rst');
 rst.onclick=()=>{if(!armed){armed=1;rst.textContent='בטוח? לחץ שוב לאיפוס';setTimeout(()=>{armed=0;rst.textContent='איפוס כל הנתונים'},3000);return}S=fresh();rebuild();save();armed=0;rst.textContent='איפוס כל הנתונים';renderAll()};
@@ -1020,16 +1032,19 @@ const isAdmin=()=>/^#admin\b/.test(location.hash)||new URLSearchParams(location.
 const PINK='chavaPin';let pinStage=null,pinFirst='';
 async function hashPin(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('chava:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'x'+p}}
 const getPin=()=>{try{return localStorage.getItem(PINK)}catch(e){return null}};
-function lockUI(){const has=getPin();pinStage=has&&pinStage!=='new'&&pinStage!=='again'?'enter':(pinStage||'new');
+function lockUI(){if(CLOUD){document.getElementById('lmail').style.display='block';const pi=document.getElementById('pin');pi.removeAttribute('inputmode');pi.removeAttribute('maxlength');pi.placeholder='סיסמה';pi.classList.remove('pin');pi.style.cssText='max-width:260px;margin:10px auto;display:block';document.getElementById('lockH').textContent='כניסה לבעל העגלה';document.getElementById('lockP').textContent='אימייל וסיסמה של בעל העגלה';document.getElementById('lockGo').textContent='כניסה';setTimeout(()=>document.getElementById('lmail').focus(),50);return}
+const has=getPin();pinStage=has&&pinStage!=='new'&&pinStage!=='again'?'enter':(pinStage||'new');
  document.getElementById('lockH').textContent=pinStage==='enter'?'כניסה לבעל העגלה':'בחירת קוד כניסה';
  document.getElementById('lockP').textContent=pinStage==='enter'?'הקלד את הקוד שלך':pinStage==='new'?'בחר קוד של 4 ספרות לפחות. רק מי שיודע אותו יוכל להיכנס למסך הזה במכשיר הזה.':'הקלד את הקוד שוב לאישור';
  document.getElementById('lockGo').textContent=pinStage==='enter'?'כניסה':pinStage==='new'?'המשך':'שמור קוד';
  const pi=document.getElementById('pin');pi.value='';setTimeout(()=>pi.focus(),50)}
 function applyAdmin(){const a=isAdmin();document.body.classList.toggle('admin',a);
- let un=false;try{un=a&&sessionStorage.getItem('chavaUnlocked')==='1'}catch(e){}
+ let un=false;try{un=!CLOUD&&a&&sessionStorage.getItem('chavaUnlocked')==='1'}catch(e){}
  document.body.classList.toggle('unlocked',un);
  if(a){setView(un?'owner':'owner');if(!un){pinStage=null;lockUI()}}else setView('customer')}
 document.getElementById('lockGo').onclick=async()=>{const pi=document.getElementById('pin'),v=pi.value.trim(),E=document.getElementById('lockE');E.textContent='';
+ if(CLOUD){const em=document.getElementById('lmail').value.trim();if(!em||!v){E.textContent='צריך אימייל וסיסמה';return}E.textContent='מתחבר…';
+  if(!await ownerSignIn(em,v)){E.textContent='האימייל או הסיסמה לא נכונים';pi.value='';return}E.textContent='';document.body.classList.add('unlocked');await ownerStart();if(!seen('owner'))tourStart('owner');return}
  if(!/^\d{4,8}$/.test(v)){E.textContent='הקוד צריך להיות 4 עד 8 ספרות';return}
  if(pinStage==='enter'){if(await hashPin(v)!==getPin()){E.textContent='קוד שגוי';pi.value='';return}}
  else if(pinStage==='new'){pinFirst=v;pinStage='again';lockUI();return}
@@ -1037,10 +1052,89 @@ document.getElementById('lockGo').onclick=async()=>{const pi=document.getElement
  try{sessionStorage.setItem('chavaUnlocked','1')}catch(e){}pinStage=null;document.body.classList.add('unlocked');renderAll();
  if(!seen('owner'))tourStart('owner')};
 document.getElementById('pin').onkeydown=e=>{if(e.key==='Enter')document.getElementById('lockGo').click()};
-document.getElementById('lockNow').onclick=()=>{try{sessionStorage.removeItem('chavaUnlocked')}catch(e){}applyAdmin()};
+document.getElementById('lockNow').onclick=()=>{if(CLOUD&&sb){sb.auth.signOut();ownerLive=false;document.body.classList.remove('unlocked');lockUI();return}try{sessionStorage.removeItem('chavaUnlocked')}catch(e){}applyAdmin()};
 document.getElementById('pinChg').onclick=()=>{try{sessionStorage.removeItem('chavaUnlocked')}catch(e){}document.body.classList.remove('unlocked');pinStage='new';lockUI()};
 addEventListener('hashchange',applyAdmin);
 applyAdmin();
+
+/* --- shared orders (Supabase). empty CLOUD_URL = everything stays on this device, like before --- */
+function loadSb(){if(cloudReady)return cloudReady;
+ cloudReady=new Promise((res,rej)=>{if(window.supabase?.createClient)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})
+  .then(()=>{sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{auth:{persistSession:true}});return sb});
+ return cloudReady}
+const toast=msg=>{let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),4000)};
+async function pullSettings(){const {data,error}=await sb.from('settings').select('data').eq('id','main').maybeSingle();if(error||!data)return false;
+ const js=JSON.stringify(data.data);if(js===lastSettings)return false;lastSettings=js;
+ for(const k of SHARED)if(data.data[k]!==undefined)S[k]=data.data[k];
+ S.feat={...FEAT0,...(S.feat||{})};rebuild();return true}
+function pushSettings(){if(!ownerLive)return;clearTimeout(saveT);saveT=setTimeout(async()=>{const d={};for(const k of SHARED)d[k]=S[k];
+ lastSettings=JSON.stringify(d);const {error}=await sb.from('settings').upsert({id:'main',data:d,updated_at:new Date().toISOString()});if(error)toast('השינוי לא נשמר בשרת, בדוק את החיבור')},700)}
+const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.toISOString()};
+const rowToOrder=r=>({id:r.id,n:r.n,name:r.name,phone:r.phone,items:r.items,status:r.status,total:+r.total,t:Date.parse(r.created_at),readyAt:r.ready_at?Date.parse(r.ready_at):undefined});
+function recount(){S.served=0;S.revenue=0;S.waitSum=0;S.sold={};S.byHour={};
+ for(const o of S.orders){if(o.status==='cancelled')continue;logSale(o);if(o.status==='ready'||o.status==='done'){S.served++;S.revenue+=o.total||0;if(o.readyAt)S.waitSum+=o.readyAt-o.t}}}
+
+/* customer side */
+async function cloudCustomer(phone){const p=normPhone(phone);if(!phoneOk(p))return;
+ const {data}=await sb.rpc('customer_get',{p_phone:p});
+ if(data){S.members[normPhone(C().phone)]={hist:[],last:[],fav:[],...data};save();if(!S.me)renderPhone()}}
+async function cloudQueue(){const {data}=await sb.rpc('queue');if(!Array.isArray(data))return;
+ const mine=S.orders.find(o=>o.n===S.me&&o.id===S.meId);S.orders=data.filter(o=>!mine||o.n!==mine.n);if(mine)S.orders.push(mine)}
+async function cloudPollMine(){if(S.meId==null){await cloudQueue();return}
+ const {data}=await sb.rpc('order_status',{p_id:S.meId,p_phone:normPhone(C().phone)});
+ if(!data){S.me=null;S.meId=null;save();renderPhone();return}
+ const prev=S.orders.find(o=>o.id===S.meId);const o={...data,phone:normPhone(C().phone)};
+ await cloudQueue();S.orders=S.orders.filter(x=>x.n!==o.n);S.orders.push(o);
+ if(o.status==='ready'&&prev?.status!=='ready'){if(F('alert')){beep();try{navigator.vibrate?.([200,100,200])}catch(e){}}cloudCustomer(C().phone)}
+ if(o.status==='done'||o.status==='cancelled'){S.me=null;S.meId=null;S.thanks=o.status==='done'?'תודה ובתיאבון! מחכים לך בפעם הבאה.':'ההזמנה בוטלה. אפשר לפנות לעגלה.'}
+ save();renderPhone()}
+async function cloudPlace(c,t,name,phone,usedFree){const btn=document.getElementById('send');if(btn){btn.disabled=true;btn.textContent='שולח…'}
+ const items=JSON.parse(JSON.stringify(c.cart));
+ const {data,error}=await sb.rpc('place_order',{p_name:name,p_phone:phone,p_items:items,p_total:t.pay,p_used_free:!!usedFree});
+ if(error||!data){if(btn){btn.disabled=false;btn.textContent='שלח הזמנה וקבל מספר תור'}toast('ההזמנה לא נשלחה, בדוק את החיבור ונסה שוב');return}
+ const o={id:data.id,n:data.n,name,phone,items,status:'new',t:Date.now(),total:t.pay};
+ const mm=S.members[phone]||(S.members[phone]={name,stamps:0,free:0,hist:[],last:[],fav:[]});if(usedFree)mm.free=0;
+ mm.last=[{t:o.t,items},...(mm.last||[])].slice(0,3);
+ S.orders.push(o);S.me=o.n;S.meId=o.id;S.thanks='';c.cart=[];c.ai='';c.text='';save();renderPhone();cloudPollMine()}
+function cloudFav(m){sb&&sb.rpc('customer_set_fav',{p_phone:normPhone(C().phone),p_fav:m.fav||[]})}
+
+/* owner side */
+async function cloudOwnerLoad(){
+ const [o,cu]=await Promise.all([sb.from('orders').select('*').gte('created_at',dayStart()).order('n'),sb.from('customers').select('*')]);
+ if(o.error){toast('לא הצלחתי לטעון הזמנות מהשרת');return}
+ S.orders=o.data.map(rowToOrder);S.members={};for(const r of cu.data||[])S.members[r.phone]={name:r.name,stamps:r.stamps,free:r.free,hist:r.hist||[],last:r.last||[],fav:r.fav||[]};
+ for(const x of S.orders)if(x.status!=='cancelled')consumeOnce(x);
+ recount();rebuild();save();pushSettings();renderAll()}
+function consumeOnce(o){const I=S.inv;I.cons=I.cons||[];if(I.cons.includes(o.id))return;consume(o.items);I.cons=[...I.cons,o.id].slice(-400)}
+let rtChan=null;
+function cloudOwnerLive(){if(rtChan)return;
+ rtChan=sb.channel('orders').on('postgres_changes',{event:'*',schema:'public',table:'orders'},p=>{
+  if(p.eventType==='INSERT'){const o=rowToOrder(p.new);if(S.orders.some(x=>x.id===o.id))return;S.orders.push(o);consumeOnce(o);recount();
+   if(!S.members[o.phone])S.members[o.phone]={name:o.name,stamps:0,free:0,hist:[],last:[],fav:[]};
+   beep();try{navigator.vibrate?.(200)}catch(e){}toast(`הזמנה חדשה ${o.n} · ${o.name}`);pushSettings();save();renderAll()}
+  else if(p.eventType==='UPDATE'){const o=rowToOrder(p.new),i=S.orders.findIndex(x=>x.id===o.id);if(i>=0)S.orders[i]={...S.orders[i],...o};else S.orders.push(o);recount();save();renderAll()}
+ }).subscribe();
+ setInterval(()=>{if(ownerLive)cloudOwnerLoad()},60000)}
+async function cloudAdvance(o,prev){
+ const upd={status:o.status};if(o.status==='ready')upd.ready_at=new Date(o.readyAt).toISOString();
+ const {error}=await sb.from('orders').update(upd).eq('id',o.id);
+ if(error){o.status=prev;toast('העדכון לא נשמר, נסה שוב');recount();renderAll();return}
+ if(o.status==='ready'){const m=S.members[o.phone];if(m)await sb.from('customers').update({stamps:m.stamps,free:m.free,hist:m.hist,name:m.name}).eq('phone',o.phone)}
+ recount();save();renderAll()}
+async function ownerSignIn(email,pass){await loadSb();const {error}=await sb.auth.signInWithPassword({email,password:pass});return !error}
+async function ownerStart(){ownerLive=true;await pullSettings();await cloudOwnerLoad();cloudOwnerLive()}
+
+/* start */
+if(CLOUD){
+ document.body.classList.add('cloud');
+ loadSb().then(async()=>{
+  if(await pullSettings())renderAll();
+  if(isAdmin()){const {data}=await sb.auth.getSession();if(data?.session){document.body.classList.add('unlocked');await ownerStart();if(!seen('owner'))tourStart('owner')}}
+  else{if(phoneOk(C().phone))cloudCustomer(C().phone);await cloudPollMine();renderPhone();
+   let tick=0;setInterval(()=>{tick++;if(S.meId!=null||tick%4===0)cloudPollMine()},4000);
+   setInterval(()=>{pullSettings().then(ch=>{if(ch&&!S.me)renderPhone()})},60000)}
+ }).catch(()=>toast('אין חיבור לשרת כרגע'));
+}
 setTimeout(()=>{if(tour)return;if(isAdmin()){if(document.body.classList.contains('unlocked')&&!seen('owner'))tourStart('owner')}else if(!seen('customer'))tourStart('customer')},600);
 }
 </script>
