@@ -214,7 +214,7 @@ textarea{min-height:84px;resize:vertical}
 .pane>.box:first-child,.pane>.panel:first-child{margin-top:8px}
 .pane>.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
 .prodbox,.gbox{margin-top:18px}
-.sec.sm,.ok.sm{min-height:36px;font-size:14px;padding:0 14px}
+.sec.sm,.ok.sm,.pri.sm{min-height:36px;font-size:14px;padding:0 14px}
 .mm .row{flex-wrap:nowrap}.mm .hint{display:block}
 .ef{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}.ef .wide{grid-column:1/-1}.ef label{margin:0}
 .phed>div>.lbl{margin-top:2px}
@@ -237,6 +237,17 @@ textarea{min-height:84px;resize:vertical}
 .tag{font-size:12px;font-weight:600;white-space:nowrap;color:var(--acc)}.tag.free{color:var(--ok)}
 .og{display:contents}
 @media(max-width:640px){.rr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.rr select{grid-column:1/-1}.groups{grid-template-columns:minmax(0,1fr)}}
+
+/* first-time walkthrough */
+.tour{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px;background:rgba(40,28,18,.12);pointer-events:none}
+.tour[hidden]{display:none}
+.tour .tc{pointer-events:auto;width:min(440px,100%);background:var(--card);border-radius:22px;padding:18px 20px 16px;box-shadow:0 18px 50px rgba(40,28,18,.28);border:1px solid rgba(124,92,62,.18)}
+.tour .tn{font-size:13px;color:var(--mut)}
+.tour h3{margin:4px 0 6px;font-size:21px}
+.tour p{margin:0 0 14px;line-height:1.55}
+.tour .row{display:flex;gap:8px;align-items:center}
+.tour .row .sp{flex:1}
+.tour-hi{outline:3px solid var(--acc);outline-offset:4px;border-radius:14px}
 </style>
 </head>
 <body data-view="customer">
@@ -257,7 +268,7 @@ textarea{min-height:84px;resize:vertical}
     <nav class="otabs" role="tablist" aria-label="מסך המנהל">
       <button role="tab" data-ot="orders">הזמנות<span class="bdg" id="b-orders"></span></button><button role="tab" data-ot="menu">תפריט</button><button role="tab" data-ot="inv">מלאי וספקים<span class="bdg warnb" id="b-inv"></span></button><button role="tab" data-ot="reports">דוחות</button><button role="tab" data-ot="settings">הגדרות</button>
     </nav>
-    <div class="pane" data-pane="orders"><div class="top"><h2>ההזמנות עכשיו</h2><button class="sec sm" id="rnd">+ לקוח מזדמן להדגמה</button></div>
+    <div class="pane" data-pane="orders"><div class="top"><h2>ההזמנות עכשיו</h2><button class="sec sm" id="tourO">הדרכה</button></div>
     <div class="stats" id="stats"></div>
     <div class="board" id="board"></div></div>
     <div class="pane" data-pane="menu">
@@ -284,16 +295,16 @@ textarea{min-height:84px;resize:vertical}
     <div class="pane" data-pane="reports">
     <div class="box rep" id="repbox"><div class="top"><h3>דוח יומי</h3><a class="wabtn" id="repwa" target="_blank" rel="noopener">שלח לעצמי בוואטסאפ</a></div><div id="rep"></div></div>
     <div class="panel">
-      <div class="box"><h3>תחזית עומס להיום</h3><div class="hint">הזמנות צפויות לפי שעה, מבוסס על שבועות קודמים</div><div class="bars" id="bars"></div><p id="tip" style="margin:10px 0 0"></p></div>
+      <div class="box"><h3>שעות עמוסות</h3><div class="hint">כמה הזמנות נכנסו בכל שעה</div><div class="bars" id="bars"></div><p id="tip" style="margin:10px 0 0"></p></div>
       <div class="box"><h3>מועדון הלקוחות</h3><ul class="mem" id="mem"></ul></div>
     </div></div>
     <div class="pane" data-pane="settings">
     <div class="box feats"><h3>יכולות</h3><div class="hint">כל יכולת אפשר להפעיל או לכבות, והשינוי מופיע מיד במסך הלקוח.</div><div class="fgrid" id="feats"></div></div>
-    <div class="box"><h3>הדגמה</h3><div class="hint">מחזיר את כל הנתונים, ההגדרות והעריכות למצב ההתחלתי.</div><div class="tools"><button class="sec" id="rst">איפוס ההדגמה</button></div></div></div>
+    <div class="box"><h3>הדרכה ואיפוס</h3><div class="hint">אפשר לראות שוב את ההדרכה, או למחוק את כל ההזמנות, הלקוחות והעריכות ולהתחיל מחדש.</div><div class="tools"><button class="sec" id="tourS">הצג הדרכה</button><button class="sec" id="rst">איפוס כל הנתונים</button></div></div></div>
   </section>
 </main>
-<p class="note">אב-טיפוס להדגמה: התפריט, המחירים והתמונות לקוחים מהתפריט של הקפה בחווה. הלקוחות, המלאי, הספקים ונתוני העומס הם לדוגמה. תמונות ההצעה למנהל הן מ-Unsplash ומותרות לשימוש חופשי. ההודעה ללקוח בוואטסאפ מוצגת כתצוגה מקדימה ולא נשלחת בפועל. ההודעה לספק נפתחת בוואטסאפ מוכנה, ונשלחת רק אם לוחצים שם על שליחה.</p>
 
+<div class="tour" id="tour" hidden role="dialog" aria-modal="false" aria-labelledby="tourH"><div class="tc"><div class="tn" id="tourN"></div><h3 id="tourH"></h3><p id="tourP"></p><div class="row"><button class="sec sm" id="tourX">דלג</button><span class="sp"></span><button class="sec sm" id="tourB">הקודם</button><button class="pri sm" id="tourF">הבא</button></div></div></div>
 <script>
 {
 /* the real menu of הקפה בחווה (from coffeetrail.vercel.app).
@@ -387,7 +398,7 @@ const norm=w=>fin(String(w).replace(/[׳'"`״]/g,''));
 const STOP=['של','עם','לפי','גדול','קטן','למשקה','בתוספת','חם'];
 const kwOf=m=>[...new Set([...String(m.name).split(/\s+/).map(norm).filter(w=>w.length>=2&&!STOP.includes(w)),...(m.kw||[]).map(norm)])];
 const MILK={regular:'חלב רגיל',soy:'חלב סויה',almond:'חלב שקדים',oat:'חלב שיבולת שועל'};
-const GOAL=8, KEY='chavaDemo1';
+const GOAL=8, KEY='chavaLive1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ils=n=>'₪'+n;
 const normPhone=p=>String(p||'').replace(/\D/g,'');
@@ -453,30 +464,16 @@ const r2=n=>Math.round(n*100)/100;
 const fmtN=n=>String(r2(n));
 const RAW_STOCK={beans:[3,1.7],milk:[14,6.5],soy:[3,2.4],almond:[3,1.8],oat:[4,1.1],cocoa:[1.5,.9],pral:[1,.6],icemix:[2,1.2],cream:[1,0],icecream:[20,12],fruit:[3,1.6],oranges:[10,4],icedtea:[5,3],tea:[40,31],ice:[8,3],cupS:[150,96],cupL:[150,64],cupC:[150,70]};
 const freshInv=()=>{const target={},stock={};
- for(const [k,[t,s]] of Object.entries(RAW_STOCK)){target[k]=t;stock[k]=s}
- for(const m of BASE_MENU)if(m.u){target[m.id]=m.u[0];stock[m.id]=m.u[1]}
+ for(const [k,[t,s]] of Object.entries(RAW_STOCK)){target[k]=t;stock[k]=s?t:0}
+ for(const m of BASE_MENU)if(m.u){target[m.id]=m.u[0];stock[m.id]=m.u[1]?m.u[0]:0}
  return{target,stock,used:{},
- sups:[
-  {id:1,name:'קלייה טריה',phone:'0501112233',items:['beans','cocoa','pral','icemix']},
-  {id:2,name:'מחלבת הגבעה',phone:'0524445566',items:['milk','soy','almond','oat','cream','icecream']},
-  {id:3,name:'מאפיית הכיכר',phone:'0537778899',items:['brownie','crch','muffin','crafin','cralm','parm']},
-  {id:4,name:'קונדיטוריה מתוקה',phone:'0539990011',items:['lotus','shahar','kinder','nugato','baked','snickers','three','lemon','blueberry','crumble','chocpie']},
-  {id:5,name:'משקאות ופירות',phone:'0542223344',items:['soft','soda','water','tropit','beer','oranges','fruit','icedtea']},
-  {id:6,name:'סיטונאות העגלה',phone:'0546667788',items:['cupS','cupL','cupC','tea','ice']},
-  {id:7,name:'מטבח החווה (הכנות בוקר)',phone:'0551234000',items:['focaccia','pizza','kubane','balsamic','avocado','yair','greek','house','salad']}],
- nextSup:8}};
+ sups:[],
+ nextSup:1}};
 const freshCustom=()=>[];
 
 const FEAT0={eta:true,alert:true,autohide:false,fav:true,recent:true,happy:false,report:true};
-const fresh=()=>{const t=Date.now();return{next:104,orders:[
- {n:101,name:'יואב',phone:'',items:[{id:'americano',qty:1,notes:'חלב בצד'}],status:'making',t:t-260e3},
- {n:102,name:'מיכל',phone:'0527654321',items:[{id:'hafuch',qty:2,milk:'soy'},{id:'crch',qty:1}],status:'new',t:t-150e3},
- {n:103,name:'אבי',phone:'',items:[{id:'pizza',qty:1,tops:['bulg','mush']},{id:'ice',qty:1}],status:'new',t:t-60e3}],
- members:{'0501234567':{name:'דנה',stamps:5,free:0,hist:Array(6).fill({id:'hafuch',size:'L',milk:'oat'}),
-   last:[{t:t-864e5,items:[{id:'hafuch',qty:1,size:'L',milk:'oat'},{id:'cralm',qty:1}]},{t:t-3*864e5,items:[{id:'hafuch',qty:1,size:'L',milk:'oat'},{id:'cold',qty:1,size:'L'},{id:'shahar',qty:2}]},{t:t-6*864e5,items:[{id:'pizza',qty:1,tops:['corn','onion']},{id:'oj',qty:1}]}]},
-  '0527654321':{name:'מיכל',stamps:2,free:0,hist:[{id:'hafuch',milk:'soy'}],last:[]},
-  '0548889990':{name:'רון',stamps:7,free:0,hist:[{id:'double'},{id:'double'}],last:[{t:t-2*864e5,items:[{id:'double',qty:1},{id:'parm',qty:1}]}]}},
- served:37,revenue:1184,waitSum:37*260e3,me:null,inv:freshInv(),custom:freshCustom(),nextProd:1,hidden:[],groups:GROUPS0(),itemGroups:{},edits:{},recipes:{},otab:'orders',feat:{...FEAT0},happy:{from:15,to:17,pct:15},photos:{},sold:{hafuch:14,cold:6,shahar:6,espresso:5,crch:5,americano:4,ice:4,soft:4,cralm:3,pizza:3,oj:3,choco:3,balsamic:2,double:2},byHour:{7:5,8:9,9:12,10:8,11:3},cust:{phone:'',name:'',text:'',cart:[],ai:'',recent:[]}}};
+const fresh=()=>{return{next:1,orders:[],members:{},
+ served:0,revenue:0,waitSum:0,me:null,inv:freshInv(),custom:freshCustom(),nextProd:1,hidden:[],groups:GROUPS0(),itemGroups:{},edits:{},recipes:{},otab:'orders',feat:{...FEAT0},happy:{from:15,to:17,pct:15},photos:{},sold:{},byHour:{},cust:{phone:'',name:'',text:'',cart:[],ai:'',recent:[]}}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.orders)S=fresh();
 if(!S.inv)S.inv=freshInv();
@@ -613,7 +610,7 @@ function renderPhone(){
  <div style="flex:1"><label for="nm">שם</label><input id="nm" value="${esc(m?m.name:c.name)}" placeholder="איך לקרוא לך?"></div></div>
  ${m?`<div class="usual"><b>היי ${esc(m.name)}, טוב לראות אותך שוב.</b>${u&&M[u.id]?`<div class="row" style="justify-content:space-between;margin-top:6px"><span>הרגיל שלך: ${esc(M[u.id].name)}${desc(u)?' · '+esc(desc(u)):''}?</span><button class="ok" id="usual">כן, את הרגיל</button></div>`:''}
    ${favs.length?`<div class="favs"><span class="lbl">המועדפים שלך</span><div class="row">${favs.map((f,i)=>`<button class="fav" data-fadd="${i}">★ ${esc(M[f.id]?.name||'')}${desc(f)?` <span class="hint">${esc(desc(f))}</span>`:''}</button>`).join('')}</div></div>`:F('fav')?'<div class="hint" style="margin-top:6px">טיפ: לחיצה על ☆ ליד פריט בהזמנה שומרת אותו במועדפים, עם כל ההתאמות שלך.</div>':''}</div>`
-   :`<div class="hint">לקוחה רשומה לניסיון: 050-1234567</div>`}
+   :''}
  <div><label for="tx">מה תרצה להזמין? כתוב כמו שאתה מדבר</label><textarea id="tx" placeholder="למשל: הפוך גדול עם חלב שקדים, קוראסון שקדים ופיצה עם פטריות ותירס">${esc(c.text)}</textarea>
  <div class="row" style="margin-top:8px"><button class="pri" id="parse">הכן הזמנה</button><span class="hint" id="aist"></span></div></div>
  ${c.ai?`<div class="ai">${esc(c.ai)}</div>`:''}
@@ -714,7 +711,7 @@ function renderBoard(){
  document.getElementById('stats').innerHTML=[[S.served,'הזמנות היום'],[open,'פתוחות עכשיו'],[mmss(S.waitSum/Math.max(1,S.served)),'זמן הכנה ממוצע'],[ils(S.revenue),'הכנסות היום']]
   .map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
  const mem=Object.entries(S.members).sort((a,b)=>b[1].stamps-a[1].stamps);
- document.getElementById('mem').innerHTML=mem.map(([p,m])=>`<li><span>${esc(m.name)}</span><span>${m.free?'משקה חינם ממתין':m.stamps+'/'+GOAL+' חותמות'}</span></li>`).join('');
+ document.getElementById('mem').innerHTML=mem.map(([p,m])=>`<li><span>${esc(m.name)}</span><span>${m.free?'משקה חינם ממתין':m.stamps+'/'+GOAL+' חותמות'}</span></li>`).join('')||'<li class="empty">לקוחות שיזינו טלפון בהזמנה יופיעו כאן</li>';
 }
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.18].forEach((d,i)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=i?1046:784;g.gain.setValueAtTime(.18,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.connect(g).connect(a.destination);o.start(a.currentTime+d);o.stop(a.currentTime+d+.32)})}catch(e){}}
 function advance(n){const o=S.orders.find(x=>x.n===n);if(!o)return;
@@ -725,12 +722,8 @@ function advance(n){const o=S.orders.find(x=>x.n===n);if(!o)return;
   if(o.n===S.me&&F('alert')){beep();try{navigator.vibrate?.([200,100,200])}catch(e){}}}
  else if(o.status==='ready'){o.status='done';if(o.n===S.me){S.me=null;S.thanks='תודה ובתיאבון! מחכים לך בפעם הבאה.'}S.orders=S.orders.filter(x=>x.status!=='done'||x.n>S.next-30)}
  save();renderAll()}
-const NAMES=['נועה','איתי','שירה','עומר','תמר','גיל','ליאור','מאיה','אלון','הדר'];
-const RAND=[[{id:'hafuch',qty:1}],[{id:'hafuch',qty:1,size:'L',milk:'oat'}],[{id:'espresso',qty:2}],[{id:'ice',qty:1},{id:'shahar',qty:2}],[{id:'americano',qty:1,notes:'חלב בצד'}],[{id:'choco',qty:1,size:'L'},{id:'crch',qty:1}],[{id:'tea',qty:1,notes:'נענע'}],[{id:'pizza',qty:1,tops:['mush','corn']},{id:'soft',qty:2}],[{id:'cold',qty:1,size:'L',milk:'almond'},{id:'cralm',qty:1}],[{id:'balsamic',qty:1},{id:'oj',qty:1}]];
-document.getElementById('rnd').onclick=()=>{const items=RAND[Math.floor(Math.random()*RAND.length)].map(x=>({...x}));consume(items);
- const o={n:S.next++,name:NAMES[Math.floor(Math.random()*NAMES.length)],phone:'',items,status:'new',t:Date.now()};S.orders.push(o);logSale(o);save();renderAll()};
 let armed=0;const rst=document.getElementById('rst');
-rst.onclick=()=>{if(!armed){armed=1;rst.textContent='בטוח? לחץ שוב לאיפוס';setTimeout(()=>{armed=0;rst.textContent='איפוס ההדגמה'},3000);return}S=fresh();rebuild();save();armed=0;rst.textContent='איפוס ההדגמה';renderAll()};
+rst.onclick=()=>{if(!armed){armed=1;rst.textContent='בטוח? לחץ שוב לאיפוס';setTimeout(()=>{armed=0;rst.textContent='איפוס כל הנתונים'},3000);return}S=fresh();rebuild();save();armed=0;rst.textContent='איפוס כל הנתונים';renderAll()};
 
 /* --- photos: the cart's own photos from its site, the owner's uploads, and free Unsplash suggestions --- */
 const SB='https://cschxxdnyyuuxqyjlgvm.supabase.co/storage/v1/object/public/products/';
@@ -883,12 +876,12 @@ function renderReport(){const box=document.getElementById('repbox');box.hidden=!
  const txt=`דוח יומי · הקפה בחווה\nהכנסות: ${ils(S.revenue)} · ${S.served} הזמנות · ממוצע ${ils(avg)}\nהשעה העמוסה: ${pk?pk[0]+':00':'—'}\nהנמכרים ביותר: ${sold.map(([id,n])=>M[id].name+' ('+n+')').join(', ')}`;
  document.getElementById('repwa').href='https://wa.me/?text='+encodeURIComponent(txt)}
 
-/* --- forecast (sample data) --- */
-const HOURS=[7,8,9,10,11,12,13,14,15],LOAD=[9,18,26,15,10,13,19,11,6];
-function renderBars(){const h=new Date().getHours(),mx=Math.max(...LOAD),pk=HOURS[LOAD.indexOf(mx)];
- document.getElementById('bars').innerHTML=HOURS.map((x,i)=>`<div class="bar ${LOAD[i]===mx?'pk':''} ${x===h?'now':''}"><span>${LOAD[i]}</span><i style="height:${LOAD[i]/mx*100}%"></i><span>${x}:00</span></div>`).join('');
- const nxt=HOURS.findIndex(x=>x>h);
- document.getElementById('tip').innerHTML=`<b>המלצה:</b> השיא צפוי ב-${pk}:00 עם כ-${mx} הזמנות. כדאי לטחון ולהכין חלב מקציף מראש כבר ב-${pk-1}:45, ולהזכיר בוואטסאפ ללקוחות הקבועים להזמין מראש. ${nxt>=0&&LOAD[nxt]>=15?`בשעה הקרובה (${HOURS[nxt]}:00) צפוי עומס.`:''}`}
+/* --- busy hours, from real orders only --- */
+function renderBars(){const hrs=Object.entries(S.byHour||{}).map(([h,n])=>[+h,n]).sort((a,b)=>a[0]-b[0]),tot=hrs.reduce((a,x)=>a+x[1],0);
+ if(tot<10){document.getElementById('bars').innerHTML='<div class="empty">אחרי כמה ימי עבודה יופיעו כאן השעות העמוסות, לפי ההזמנות האמיתיות.</div>';document.getElementById('tip').innerHTML='';return}
+ const h=new Date().getHours(),mx=Math.max(...hrs.map(x=>x[1])),pk=hrs.find(x=>x[1]===mx)[0];
+ document.getElementById('bars').innerHTML=hrs.map(([x,n])=>`<div class="bar ${n===mx?'pk':''} ${x===h?'now':''}"><span>${n}</span><i style="height:${n/mx*100}%"></i><span>${x}:00</span></div>`).join('');
+ document.getElementById('tip').innerHTML=`<b>המלצה:</b> השעה העמוסה היא ${pk}:00. כדאי לטחון ולהכין חלב מראש כבר ב-${pk-1}:45.`}
 
 /* --- inventory + suppliers panel --- */
 const needOf=id=>{const I=S.inv,n=(I.target[id]||0)-(I.stock[id]||0);if(n<=0)return 0;const p=IG[id].pack;return r2(Math.ceil(n/p-1e-9)*p)};
@@ -976,6 +969,37 @@ vC.onclick=()=>setView('customer');vO.onclick=()=>setView('owner');
 const fromHash=()=>{if(location.hash==='#owner')setView('owner');else if(location.hash==='#customer')setView('customer')};
 addEventListener('hashchange',fromHash);fromHash();
 clk();renderBars();renderAll();
+
+/* --- first-time walkthrough: customer steps on the phone, owner steps on the owner screen. shown once each --- */
+const TOUR={customer:[
+ ['ברוכים הבאים להקפה בחווה','אפשר להזמין בשתי דרכים: לכתוב במילים שלכם, או לבחור מהתפריט למטה.',()=>document.querySelector('.phone')],
+ ['כותבים מה רוצים','למשל "הפוך גדול עם חלב שקדים וקוראסון". לוחצים "הכן הזמנה" וההזמנה נבנית לבד, ואפשר לתקן אותה לפני השליחה.',()=>document.getElementById('tx')],
+ ['או בוחרים מהתפריט','בוחרים קטגוריה ולוחצים + ליד מה שרוצים. גודל, חלב ותוספות בוחרים בעגלה.',()=>document.querySelector('.phone .cats')],
+ ['שולחים ומחכים בנחת','אחרי השליחה מקבלים מספר תור. כשההזמנה מוכנה הטלפון מצפצף ורוטט, אם הדף נשאר פתוח.',()=>document.querySelector('.phone')]],
+owner:[
+ ['המסך של בעל העגלה','כאן מנהלים הכל. הלשוניות למעלה מחלקות את העבודה: הזמנות, תפריט, מלאי, דוחות והגדרות.',()=>document.querySelector('.otabs'),'orders'],
+ ['הזמנות נכנסות','כל הזמנה חדשה מופיעה כאן. לוחצים "התחל הכנה", אחר כך "מוכן!", והלקוח מקבל התראה. בסוף "נמסר".',()=>document.getElementById('board'),'orders'],
+ ['התפריט בשליטה שלך','המתג ליד כל פריט מסתיר אותו מהלקוחות. ב"ערוך" משנים שם, מחיר, תוספות, תמונה וכמה קפה וחלב יורדים מהמלאי בכל כוס.',()=>document.getElementById('vis'),'menu'],
+ ['מלאי וספקים','מעדכנים כמה יש מכל דבר. ההזמנות מורידות מהמלאי לבד, ומה שנגמר מסומן "אזל" בתפריט. אפשר להוסיף ספקים ולשלוח להם הזמנה בוואטסאפ.',()=>document.querySelector('[data-pane="inv"]'),'inv'],
+ ['יכולות והגדרות','כאן מדליקים ומכבים יכולות כמו זמן המתנה משוער, צפצוף כשמוכן, מועדפים והנחת שעה שקטה. ההדרכה הזו זמינה כאן תמיד.',()=>document.getElementById('feats'),'settings']]};
+const tourEl=document.getElementById('tour');let tour=null;
+function tourShow(){document.querySelectorAll('.tour-hi').forEach(e=>e.classList.remove('tour-hi'));if(!tour){tourEl.hidden=true;return}
+ const st=TOUR[tour.v][tour.i],[h,t,el,tab]=st;
+ if(tab&&S.otab!==tab){S.otab=tab;save();renderTabs()}
+ document.getElementById('tourN').textContent=`${tour.i+1} מתוך ${TOUR[tour.v].length}`;
+ document.getElementById('tourH').textContent=h;document.getElementById('tourP').textContent=t;
+ document.getElementById('tourB').hidden=!tour.i;document.getElementById('tourF').textContent=tour.i===TOUR[tour.v].length-1?'סיימתי':'הבא';
+ tourEl.hidden=false;const e=el();if(e){e.classList.add('tour-hi');e.scrollIntoView({block:'center',behavior:'smooth'})}}
+function tourStart(v){if(v==='owner')setView('owner');else if(innerWidth<=900)setView('customer');tour={v,i:0};tourShow()}
+function tourEnd(){if(tour)try{localStorage.setItem('chavaTour_'+tour.v,'1')}catch(e){}tour=null;tourShow()}
+const seen=v=>{try{return !!localStorage.getItem('chavaTour_'+v)}catch(e){return true}};
+document.getElementById('tourF').onclick=()=>{if(tour.i<TOUR[tour.v].length-1){tour.i++;tourShow()}else tourEnd()};
+document.getElementById('tourB').onclick=()=>{if(tour.i){tour.i--;tourShow()}};
+document.getElementById('tourX').onclick=tourEnd;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tour)tourEnd()});
+document.getElementById('tourO').onclick=()=>tourStart('owner');document.getElementById('tourS').onclick=()=>tourStart('owner');
+vO.addEventListener('click',()=>{if(!tour&&!seen('owner'))tourStart('owner')});
+setTimeout(()=>{if(tour)return;if(innerWidth>900){if(!seen('owner'))tourStart('owner')}else if(!seen('customer'))tourStart('customer')},600);
 }
 </script>
 </body>
