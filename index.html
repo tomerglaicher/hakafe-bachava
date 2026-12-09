@@ -1127,6 +1127,9 @@ async function ownerStart(){ownerLive=true;await pullSettings();await cloudOwner
 /* start */
 if(CLOUD){
  document.body.classList.add('cloud');
+ /* orders left on this device from before the shared server have no server id: drop them */
+ if(S.me!=null&&S.meId==null){S.me=null;S.thanks=''}
+ S.orders=(S.orders||[]).filter(o=>o.id!=null);save();renderAll();
  loadSb().then(async()=>{
   if(await pullSettings())renderAll();
   if(isAdmin()){const {data}=await sb.auth.getSession();if(data?.session){document.body.classList.add('unlocked');await ownerStart();if(!seen('owner'))tourStart('owner')}}
