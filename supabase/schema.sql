@@ -48,6 +48,11 @@ create policy customers_owner on public.customers for all to authenticated using
 drop policy if exists orders_owner on public.orders;
 create policy orders_owner on public.orders for all to authenticated using (true) with check (true);
 
+-- table privileges (new Supabase projects don't grant them automatically)
+grant usage on schema public to anon, authenticated;
+grant select on public.settings to anon, authenticated;
+grant select, insert, update, delete on public.settings, public.customers, public.orders to authenticated;
+
 -- 3) functions the customer's phone calls
 create or replace function public.norm_phone(p text) returns text
 language sql immutable as $$
