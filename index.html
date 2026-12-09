@@ -262,6 +262,16 @@ body.unlocked .owner>.lock{display:none}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;transition:.25s;background:var(--ink,#3d2b1f);color:#fff8ee;padding:10px 18px;border-radius:999px;z-index:70;pointer-events:none;font-weight:600}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 body.cloud #rst,body.cloud #pinChg{display:none}
+
+.closed{background:light-dark(#f6e3d8,#3a2219);border:1px solid light-dark(#e7c3ad,#5a3426);border-radius:16px;padding:12px 14px;margin-bottom:12px;display:grid;gap:2px}
+.closed b{color:var(--alert,#b4532a);font-size:17px}
+.omode{display:inline-flex;background:var(--soft,var(--card));border-radius:999px;padding:4px;gap:2px;margin:10px 0 6px;flex-wrap:wrap}
+.omode button{background:transparent;color:var(--ink);min-height:36px;font-size:14px;padding:0 14px}
+.omode button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
+.hrow{display:grid;grid-template-columns:62px 52px minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-top:1px dashed var(--line)}
+.hrow input[type=time]{padding:6px 8px;min-width:0}
+.hrow.off input[type=time]{opacity:.4}
+.hstat{margin:4px 0 0;font-weight:600}
 </style>
 </head>
 <body data-view="customer">
@@ -314,6 +324,7 @@ body.cloud #rst,body.cloud #pinChg{display:none}
       <div class="box"><h3>מועדון הלקוחות</h3><ul class="mem" id="mem"></ul></div>
     </div></div>
     <div class="pane" data-pane="settings">
+    <div class="box"><h3>שעות פעילות</h3><div class="hint">מחוץ לשעות האלה הלקוחות רואים את התפריט, אבל לא יכולים לשלוח הזמנה.</div><div id="hours"></div></div>
     <div class="box feats"><h3>יכולות</h3><div class="hint">כל יכולת אפשר להפעיל או לכבות, והשינוי מופיע מיד במסך הלקוח.</div><div class="fgrid" id="feats"></div></div>
     <div class="box"><h3>הדרכה ואיפוס</h3><div class="hint">אפשר לראות שוב את ההדרכה, או למחוק את כל ההזמנות, הלקוחות והעריכות ולהתחיל מחדש.</div><div class="tools"><button class="sec" id="lockNow">נעל את המסך</button><button class="sec" id="pinChg">שנה קוד</button><button class="sec" id="tourS">הצג הדרכה</button><button class="sec" id="rst">איפוס כל הנתונים</button></div></div></div>
   </section>
@@ -417,7 +428,7 @@ const GOAL=8, KEY='chavaLive1';
 /* shared orders: fill in the Supabase project URL and anon public key to connect */
 const CLOUD_URL='https://mblitczbqpljojkrhegn.supabase.co',CLOUD_KEY='sb_publishable_-DLWvy4b-sy-Lq-4bxDyxA_NLfz3kMB';
 const CLOUD=!!(CLOUD_URL&&CLOUD_KEY);
-const SHARED=['hidden','groups','itemGroups','edits','recipes','feat','happy','photos','custom','nextProd','inv'];
+const SHARED=['hours','openMode','hidden','groups','itemGroups','edits','recipes','feat','happy','photos','custom','nextProd','inv'];
 let sb=null,cloudReady=null,ownerLive=false,pollT=null,saveT=null,lastSettings='';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -493,6 +504,9 @@ const freshInv=()=>{const target={},stock={};
  nextSup:1}};
 const freshCustom=()=>[];
 
+/* opening hours per weekday (0 = Sunday). [open?, from, to] */
+const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const HOURS0=()=>[[1,'07:00','14:00'],[1,'07:00','14:00'],[1,'07:00','14:00'],[1,'07:00','14:00'],[1,'07:00','14:00'],[1,'07:00','13:00'],[0,'08:00','12:00']];
 const FEAT0={eta:true,alert:true,autohide:false,fav:true,recent:true,happy:false,report:true};
 const fresh=()=>{return{next:1,orders:[],members:{},
  served:0,revenue:0,waitSum:0,me:null,inv:freshInv(),custom:freshCustom(),nextProd:1,hidden:[],groups:GROUPS0(),itemGroups:{},edits:{},recipes:{},otab:'orders',feat:{...FEAT0},happy:{from:15,to:17,pct:15},photos:{},sold:{},byHour:{},cust:{phone:'',name:'',text:'',cart:[],ai:'',recent:[]}}};
@@ -502,7 +516,7 @@ if(!S.inv)S.inv=freshInv();
 if(!S.custom){S.custom=[];S.nextProd=1}
 if(!S.nextProd)S.nextProd=S.custom.length+1;
 S.groups=S.groups||GROUPS0();S.itemGroups=S.itemGroups||{};S.edits=S.edits||{};S.recipes=S.recipes||{};S.otab=S.otab||'orders';
-S.feat={...FEAT0,...(S.feat||{})};S.happy=S.happy||{from:15,to:17,pct:15};S.photos=S.photos||{};S.sold=S.sold||{};S.byHour=S.byHour||{};S.cust.recent=S.cust.recent||[];
+S.hours=S.hours||HOURS0();S.openMode=S.openMode||'auto';S.feat={...FEAT0,...(S.feat||{})};S.happy=S.happy||{from:15,to:17,pct:15};S.photos=S.photos||{};S.sold=S.sold||{};S.byHour=S.byHour||{};S.cust.recent=S.cust.recent||[];
 const F=k=>!!S.feat[k];
 rebuild();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};if(CLOUD&&ownerLive)pushSettings()};
@@ -595,6 +609,14 @@ function usualOf(m){if(!m||!m.hist.length)return null;const cnt={};let best=null
 function stampsHTML(m){const n=m?m.stamps:0;let h='';
  for(let i=0;i<GOAL;i++)h+=`<div class="st ${i<n?'on':''} ${i===GOAL-1?'gift':''}">${i<n?'<svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M16 10a2.5 2.5 0 0 1 0 5" stroke="currentColor" stroke-width="2" fill="none"/></svg>':''}</div>`;
  return `<div><div class="row" style="justify-content:space-between"><b>כרטיס החותמות</b><span class="hint">${n}/${GOAL} · השמיני חינם</span></div><div class="stamps" style="margin-top:6px">${h}</div>${m&&m.free?'<p class="ai" style="margin:8px 0 0">מגיע לך משקה חינם! הוא יורד אוטומטית מההזמנה הבאה.</p>':''}</div>`}
+const hm=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0)};
+function isOpen(d=new Date()){if(S.openMode==='open')return true;if(S.openMode==='closed')return false;
+ const [on,f,t]=S.hours[d.getDay()]||[0];const n=d.getHours()*60+d.getMinutes();return !!on&&n>=hm(f)&&n<hm(t)}
+function nextOpenText(){const d=new Date(),n=d.getHours()*60+d.getMinutes();
+ if(S.openMode==='closed')return 'העגלה סגורה כרגע.';
+ for(let i=0;i<8;i++){const day=(d.getDay()+i)%7,[on,f]=S.hours[day]||[0];if(!on)continue;if(i===0&&hm(f)<=n)continue;
+  return `העגלה סגורה כרגע. נפתחים ${i===0?'היום':i===1?'מחר':'ביום '+DAYS[day]} ב-${f}.`}
+ return 'העגלה סגורה כרגע.'}
 const happyNow=()=>{const h=new Date().getHours(),H=S.happy;return F('happy')&&h>=H.from&&h<H.to};
 function cartTotals(){const c=C().cart;let sum=c.reduce((a,it)=>a+linePrice(it),0);let disc=0,hap=0;const m=member();
  if(m&&m.free&&c.length){const drinks=c.filter(it=>isDrink(it.id));if(drinks.length)disc=Math.max(...drinks.map(it=>linePrice({...it,qty:1})))}
@@ -622,7 +644,9 @@ function renderPhone(){
  if(!cats.some(([k])=>k===curCat))curCat=cats[0]?.[0];
  const list=shown().filter(x=>x.cat===curCat&&(!F('autohide')||inStock({id:x.id,qty:1})));
  const w=waitNow();
+ const open=isOpen();
  pb.innerHTML=`
+ ${open?'':`<div class="closed" role="status"><b>סגור עכשיו</b><span>${esc(nextOpenText())} אפשר לעיין בתפריט.</span></div>`}
  ${S.thanks?`<p class="ai" style="margin:0">${esc(S.thanks)}</p>`:''}
  ${happyNow()?`<div class="deal"><b>שעה שקטה בחווה</b> ${S.happy.pct}% הנחה על כל המשקאות עד ${S.happy.to}:00</div>`:''}
  ${recent.length?`<div class="recent"><span class="lbl">ההזמנות האחרונות שלך</span><div class="lst">${recent.map((r,i)=>{const ok=r.items.filter(it=>M[it.id]);
@@ -650,10 +674,10 @@ function renderPhone(){
    return `<div class="mi ${ok?'':'out'}">${thumb(x)}<div><b>${esc(x.name)}</b>${x.desc?`<small>${esc(x.desc)}</small>`:''}</div><span class="price">${ils(x.price)}${sizeOpts(x).slice(1).map(o=>`<small>${esc(o.name)} ${ils(x.price+(+o.price||0))}</small>`).join('')}</span>
    ${ok?`<button class="add" data-add="${x.id}" aria-label="הוסף ${esc(x.name)}">+</button>`:'<span class="so">אזל</span>'}</div>`}).join('')||'<div class="empty">אין כרגע פריטים בקטגוריה</div>'}</div></div>
  ${F('eta')?`<div class="eta"><b>כ-${w.min} דק׳</b><span>${w.n?`זמן המתנה משוער עכשיו · ${w.n} ${w.n===1?'הזמנה':'הזמנות'} בתור`:'אין תור כרגע, מתחילים להכין מיד'}</span></div>`:''}
- <button class="pri" id="send" ${c.cart.length&&phoneOk(c.phone)?'':'disabled'} style="min-height:54px;font-size:18px">שלח הזמנה וקבל מספר תור</button>
+ <button class="pri" id="send" ${c.cart.length&&phoneOk(c.phone)&&open?'':'disabled'} style="min-height:54px;font-size:18px">${open?'שלח הזמנה וקבל מספר תור':'העגלה סגורה כרגע'}</button>
  ${m?stampsHTML(m):''}`;
  const ph=document.getElementById('ph'),nm=document.getElementById('nm'),tx=document.getElementById('tx');
- ph.oninput=()=>{c.phone=ph.value;const ok=phoneOk(ph.value),sd=document.getElementById('send');if(sd)sd.disabled=!(c.cart.length&&ok);document.getElementById('phh').textContent=ok?'':'צריך טלפון כדי לשלוח הזמנה, למקרה שנצטרך ליצור קשר';save()};
+ ph.oninput=()=>{c.phone=ph.value;const ok=phoneOk(ph.value),sd=document.getElementById('send');if(sd)sd.disabled=!(c.cart.length&&ok&&isOpen());document.getElementById('phh').textContent=ok?'':'צריך טלפון כדי לשלוח הזמנה, למקרה שנצטרך ליצור קשר';save()};
  ph.onchange=()=>{c.phone=ph.value;S.thanks='';save();renderPhone();if(CLOUD)cloudCustomer(ph.value)};
  nm.oninput=()=>{c.name=nm.value;const mm=member();if(mm)mm.name=nm.value||mm.name;save()};
  tx.oninput=()=>{c.text=tx.value;save()};
@@ -693,7 +717,7 @@ function bindOpts(root,list,after){
  root.querySelectorAll('[data-os]').forEach(s=>s.onchange=()=>{const it=list[+s.dataset.os];setSel(it,G(s.dataset.g),s.value);after()});
  root.querySelectorAll('[data-om]').forEach(b=>b.onclick=()=>{const it=list[+b.dataset.om],g=G(b.dataset.g),cur=getSel(it,g)||[],k=b.dataset.v;setSel(it,g,cur.includes(k)?cur.filter(x=>x!==k):[...cur,k]);after()})}
 function placeOrder(){
- const c=C();if(!c.cart.length)return;if(!phoneOk(c.phone)){const ph=document.getElementById('ph');ph?.focus();ph?.setAttribute('aria-invalid','true');return}
+ const c=C();if(!c.cart.length||!isOpen()){renderPhone();return}if(!phoneOk(c.phone)){const ph=document.getElementById('ph');ph?.focus();ph?.setAttribute('aria-invalid','true');return}
  const m=member(),t=cartTotals();const phone=normPhone(c.phone);
  const name=(m?m.name:c.name).trim()||'אורח/ת';
  if(CLOUD){cloudPlace(c,t,name,phone,!!t.disc);return}
@@ -793,6 +817,19 @@ const FEATS=[
  ['recent','ההזמנות האחרונות','למעלה במסך הלקוח, להזמנה חוזרת בלחיצה'],
  ['happy','הנחת שעה שקטה','הנחה אוטומטית על משקאות בשעות שאתה בוחר'],
  ['report','דוח יומי','הנמכרים ביותר, השעות העמוסות וההכנסות של היום']];
+
+/* --- opening hours (owner settings) --- */
+function renderHours(){const el=document.getElementById('hours');if(!el)return;const o=isOpen();
+ el.innerHTML=`<div class="omode" role="group" aria-label="מצב העגלה">${[['auto','לפי השעות'],['open','פתוח עכשיו'],['closed','סגור עכשיו']].map(([k,t])=>`<button data-om2="${k}" aria-pressed="${S.openMode===k}">${t}</button>`).join('')}</div>
+ <p class="hstat" style="color:${o?'var(--ok)':'var(--alert,#b4532a)'}">${o?'הלקוחות יכולים להזמין עכשיו':'סגור כרגע להזמנות'}</p>
+ ${DAYS.map((d,i)=>{const [on,f,t]=S.hours[i];return `<div class="hrow ${on?'':'off'}"><b>${d}</b>
+  <button class="sw" role="switch" aria-checked="${!!on}" aria-label="פתוח ביום ${d}" data-hon="${i}"><span></span></button>
+  <input type="time" step="900" value="${f}" aria-label="פתיחה ביום ${d}" data-hf="${i}" ${on?'':'disabled'}><span class="hint">עד</span>
+  <input type="time" step="900" value="${t}" aria-label="סגירה ביום ${d}" data-ht="${i}" ${on?'':'disabled'}></div>`}).join('')}`;
+ el.querySelectorAll('[data-om2]').forEach(b=>b.onclick=()=>{S.openMode=b.dataset.om2;save();renderAll()});
+ el.querySelectorAll('[data-hon]').forEach(b=>b.onclick=()=>{const i=+b.dataset.hon;S.hours[i][0]=S.hours[i][0]?0:1;save();renderAll()});
+ el.querySelectorAll('[data-hf],[data-ht]').forEach(inp=>inp.onchange=()=>{const i=+(inp.dataset.hf??inp.dataset.ht),k=inp.dataset.hf!=null?1:2;if(!inp.value)return;
+  S.hours[i][k]=inp.value;if(hm(S.hours[i][2])<=hm(S.hours[i][1])){S.hours[i][2]=S.hours[i][1].replace(/^(\d+)/,h=>String(Math.min(23,+h+1)).padStart(2,'0'))}save();renderAll()})}
 function renderFeats(){
  document.getElementById('feats').innerHTML=FEATS.map(([k,t,d])=>`<div class="fr"><div><b>${t}</b><span class="hint">${d}</span>
   ${k==='happy'&&F('happy')?`<div class="hh"><label>משעה<input type="number" min="0" max="23" data-hh="from" value="${S.happy.from}"></label><label>עד שעה<input type="number" min="1" max="24" data-hh="to" value="${S.happy.to}"></label><label>הנחה %<input type="number" min="5" max="50" step="5" data-hh="pct" value="${S.happy.pct}"></label></div><span class="hint">${happyNow()?'פעילה עכשיו':'לא פעילה בשעה הזאת'}</span>`:''}</div>
@@ -986,7 +1023,7 @@ document.querySelectorAll('[data-ot]').forEach(b=>{b.onclick=()=>{S.otab=b.datas
  b.onkeydown=e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;const bs=[...document.querySelectorAll('[data-ot]')],k=bs.indexOf(b)+(e.key==='ArrowLeft'?1:-1);const n=bs[(k+bs.length)%bs.length];n.click();n.focus()}});
 document.getElementById('gadd').onclick=()=>{const id=newId('g');S.groups.push({id,name:'קבוצה חדשה',type:'one',opts:[{id:newId('o'),name:'רגיל',price:0},{id:newId('o'),name:'אפשרות נוספת',price:0}]});rebuild();save();renderAll();
  const el=document.querySelector(`[data-gn="${id}"]`);if(el){el.scrollIntoView({block:'center'});el.focus();el.select()}};
-function renderAll(){renderPhone();renderBoard();renderReport();renderMenuMgr();renderGroups();renderFeats();renderInv();renderTabs()}
+function renderAll(){renderHours();renderPhone();renderBoard();renderReport();renderMenuMgr();renderGroups();renderFeats();renderInv();renderTabs()}
 const clk=()=>{document.getElementById('pclock').textContent=new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})};
 setInterval(()=>{clk();renderBoardTimesOnly()},1000);
 function renderBoardTimesOnly(){const now=Date.now();document.querySelectorAll('[data-t]').forEach(el=>{const w=now-(+el.dataset.t);el.textContent='ממתין '+mmss(w);el.classList.toggle('late',w>300e3)})}
@@ -1055,6 +1092,7 @@ document.getElementById('pin').onkeydown=e=>{if(e.key==='Enter')document.getElem
 document.getElementById('lockNow').onclick=()=>{if(CLOUD&&sb){sb.auth.signOut();ownerLive=false;document.body.classList.remove('unlocked');lockUI();return}try{sessionStorage.removeItem('chavaUnlocked')}catch(e){}applyAdmin()};
 document.getElementById('pinChg').onclick=()=>{try{sessionStorage.removeItem('chavaUnlocked')}catch(e){}document.body.classList.remove('unlocked');pinStage='new';lockUI()};
 addEventListener('hashchange',applyAdmin);
+let lastOpen=isOpen();setInterval(()=>{const o=isOpen();if(o!==lastOpen){lastOpen=o;renderPhone();renderHours()}},30000);
 applyAdmin();
 
 /* --- shared orders (Supabase). empty CLOUD_URL = everything stays on this device, like before --- */
@@ -1066,7 +1104,7 @@ const toast=msg=>{let t=document.getElementById('toast');if(!t){t=document.creat
 async function pullSettings(){const {data,error}=await sb.from('settings').select('data').eq('id','main').maybeSingle();if(error||!data)return false;
  const js=JSON.stringify(data.data);if(js===lastSettings)return false;lastSettings=js;
  for(const k of SHARED)if(data.data[k]!==undefined)S[k]=data.data[k];
- S.feat={...FEAT0,...(S.feat||{})};rebuild();return true}
+ S.hours=S.hours||HOURS0();S.openMode=S.openMode||'auto';S.feat={...FEAT0,...(S.feat||{})};rebuild();return true}
 function pushSettings(){if(!ownerLive)return;clearTimeout(saveT);saveT=setTimeout(async()=>{const d={};for(const k of SHARED)d[k]=S[k];
  lastSettings=JSON.stringify(d);const {error}=await sb.from('settings').upsert({id:'main',data:d,updated_at:new Date().toISOString()});if(error)toast('השינוי לא נשמר בשרת, בדוק את החיבור')},700)}
 const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.toISOString()};
