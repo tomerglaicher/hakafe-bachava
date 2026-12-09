@@ -248,6 +248,16 @@ textarea{min-height:84px;resize:vertical}
 .tour .row{display:flex;gap:8px;align-items:center}
 .tour .row .sp{flex:1}
 .tour-hi{outline:3px solid var(--acc);outline-offset:4px;border-radius:14px}
+
+.req{color:var(--alert,#b4532a);font-weight:600}
+body:not(.admin) .owner,body:not(.admin) .seg{display:none!important}
+body:not(.admin) main{grid-template-columns:minmax(0,440px);justify-content:center}
+body:not(.admin) .phone{border-width:0;box-shadow:0 10px 30px rgba(61,43,31,.12);border-radius:28px;min-height:0}
+.lock{max-width:380px;margin:40px auto;text-align:center}
+.lock .pin{font-size:28px;letter-spacing:12px;text-align:center;max-width:220px;margin:12px auto;display:block}
+.lock .err{color:var(--alert,#b4532a);min-height:1.4em;margin:4px 0}
+body.admin:not(.unlocked) .owner>:not(.lock){display:none!important}
+body.unlocked .owner>.lock{display:none}
 </style>
 </head>
 <body data-view="customer">
@@ -265,6 +275,7 @@ textarea{min-height:84px;resize:vertical}
   </section>
 
   <section class="owner" aria-label="מסך בעל העגלה">
+    <div class="box lock" id="lock"><h2 id="lockH">כניסה לבעל העגלה</h2><p class="hint" id="lockP"></p><input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-labelledby="lockH"><div class="err" id="lockE" role="alert"></div><button class="pri" id="lockGo">כניסה</button></div>
     <nav class="otabs" role="tablist" aria-label="מסך המנהל">
       <button role="tab" data-ot="orders">הזמנות<span class="bdg" id="b-orders"></span></button><button role="tab" data-ot="menu">תפריט</button><button role="tab" data-ot="inv">מלאי וספקים<span class="bdg warnb" id="b-inv"></span></button><button role="tab" data-ot="reports">דוחות</button><button role="tab" data-ot="settings">הגדרות</button>
     </nav>
@@ -300,7 +311,7 @@ textarea{min-height:84px;resize:vertical}
     </div></div>
     <div class="pane" data-pane="settings">
     <div class="box feats"><h3>יכולות</h3><div class="hint">כל יכולת אפשר להפעיל או לכבות, והשינוי מופיע מיד במסך הלקוח.</div><div class="fgrid" id="feats"></div></div>
-    <div class="box"><h3>הדרכה ואיפוס</h3><div class="hint">אפשר לראות שוב את ההדרכה, או למחוק את כל ההזמנות, הלקוחות והעריכות ולהתחיל מחדש.</div><div class="tools"><button class="sec" id="tourS">הצג הדרכה</button><button class="sec" id="rst">איפוס כל הנתונים</button></div></div></div>
+    <div class="box"><h3>הדרכה ואיפוס</h3><div class="hint">אפשר לראות שוב את ההדרכה, או למחוק את כל ההזמנות, הלקוחות והעריכות ולהתחיל מחדש.</div><div class="tools"><button class="sec" id="lockNow">נעל את המסך</button><button class="sec" id="pinChg">שנה קוד</button><button class="sec" id="tourS">הצג הדרכה</button><button class="sec" id="rst">איפוס כל הנתונים</button></div></div></div>
   </section>
 </main>
 
@@ -402,6 +413,7 @@ const GOAL=8, KEY='chavaLive1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ils=n=>'₪'+n;
 const normPhone=p=>String(p||'').replace(/\D/g,'');
+const phoneOk=p=>/^0(5\d{8}|[2-9]\d{7})$/.test(normPhone(p).replace(/^972/,'0'));
 /* --- inventory: raw stock, recipes, suppliers --- */
 const RAW_ING=[
  {id:'beans',name:'פולי קפה',unit:'ק"ג',pack:.5},
@@ -606,8 +618,9 @@ function renderPhone(){
  ${recent.length?`<div class="recent"><span class="lbl">ההזמנות האחרונות שלך</span><div class="lst">${recent.map((r,i)=>{const ok=r.items.filter(it=>M[it.id]);
    return `<div class="rc"><p>${ok.map(it=>esc(label(it))+(desc(it)?` <span class="hint">(${esc(desc(it))})</span>`:'')).join(', ')}</p>
    <div class="row"><span class="hint">${ago(r.t)} · ${ils(ok.reduce((a,it)=>a+linePrice(it),0))}</span><button class="sec" data-again="${i}">הזמן שוב</button></div></div>`}).join('')}</div></div>`:''}
- <div class="row"><div style="flex:1"><label for="ph">טלפון (למועדון הלקוחות)</label><input id="ph" inputmode="tel" value="${esc(c.phone)}" placeholder="050-0000000"></div>
+ <div class="row"><div style="flex:1"><label for="ph">טלפון <span class="req">(חובה)</span></label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="phh" value="${esc(c.phone)}" placeholder="050-0000000"></div>
  <div style="flex:1"><label for="nm">שם</label><input id="nm" value="${esc(m?m.name:c.name)}" placeholder="איך לקרוא לך?"></div></div>
+ <div class="hint" style="margin-top:-4px" id="phh">${phoneOk(c.phone)?'':'צריך טלפון כדי לשלוח הזמנה, למקרה שנצטרך ליצור קשר'}</div>
  ${m?`<div class="usual"><b>היי ${esc(m.name)}, טוב לראות אותך שוב.</b>${u&&M[u.id]?`<div class="row" style="justify-content:space-between;margin-top:6px"><span>הרגיל שלך: ${esc(M[u.id].name)}${desc(u)?' · '+esc(desc(u)):''}?</span><button class="ok" id="usual">כן, את הרגיל</button></div>`:''}
    ${favs.length?`<div class="favs"><span class="lbl">המועדפים שלך</span><div class="row">${favs.map((f,i)=>`<button class="fav" data-fadd="${i}">★ ${esc(M[f.id]?.name||'')}${desc(f)?` <span class="hint">${esc(desc(f))}</span>`:''}</button>`).join('')}</div></div>`:F('fav')?'<div class="hint" style="margin-top:6px">טיפ: לחיצה על ☆ ליד פריט בהזמנה שומרת אותו במועדפים, עם כל ההתאמות שלך.</div>':''}</div>`
    :''}
@@ -627,9 +640,10 @@ function renderPhone(){
    return `<div class="mi ${ok?'':'out'}">${thumb(x)}<div><b>${esc(x.name)}</b>${x.desc?`<small>${esc(x.desc)}</small>`:''}</div><span class="price">${ils(x.price)}${sizeOpts(x).slice(1).map(o=>`<small>${esc(o.name)} ${ils(x.price+(+o.price||0))}</small>`).join('')}</span>
    ${ok?`<button class="add" data-add="${x.id}" aria-label="הוסף ${esc(x.name)}">+</button>`:'<span class="so">אזל</span>'}</div>`}).join('')||'<div class="empty">אין כרגע פריטים בקטגוריה</div>'}</div></div>
  ${F('eta')?`<div class="eta"><b>כ-${w.min} דק׳</b><span>${w.n?`זמן המתנה משוער עכשיו · ${w.n} ${w.n===1?'הזמנה':'הזמנות'} בתור`:'אין תור כרגע, מתחילים להכין מיד'}</span></div>`:''}
- <button class="pri" id="send" ${c.cart.length?'':'disabled'} style="min-height:54px;font-size:18px">שלח הזמנה וקבל מספר תור</button>
+ <button class="pri" id="send" ${c.cart.length&&phoneOk(c.phone)?'':'disabled'} style="min-height:54px;font-size:18px">שלח הזמנה וקבל מספר תור</button>
  ${m?stampsHTML(m):''}`;
  const ph=document.getElementById('ph'),nm=document.getElementById('nm'),tx=document.getElementById('tx');
+ ph.oninput=()=>{c.phone=ph.value;const ok=phoneOk(ph.value),sd=document.getElementById('send');if(sd)sd.disabled=!(c.cart.length&&ok);document.getElementById('phh').textContent=ok?'':'צריך טלפון כדי לשלוח הזמנה, למקרה שנצטרך ליצור קשר';save()};
  ph.onchange=()=>{c.phone=ph.value;S.thanks='';save();renderPhone()};
  nm.oninput=()=>{c.name=nm.value;const mm=member();if(mm)mm.name=nm.value||mm.name;save()};
  tx.oninput=()=>{c.text=tx.value;save()};
@@ -669,7 +683,8 @@ function bindOpts(root,list,after){
  root.querySelectorAll('[data-os]').forEach(s=>s.onchange=()=>{const it=list[+s.dataset.os];setSel(it,G(s.dataset.g),s.value);after()});
  root.querySelectorAll('[data-om]').forEach(b=>b.onclick=()=>{const it=list[+b.dataset.om],g=G(b.dataset.g),cur=getSel(it,g)||[],k=b.dataset.v;setSel(it,g,cur.includes(k)?cur.filter(x=>x!==k):[...cur,k]);after()})}
 function placeOrder(){
- const c=C(),m=member(),t=cartTotals();const phone=normPhone(c.phone);
+ const c=C();if(!c.cart.length)return;if(!phoneOk(c.phone)){const ph=document.getElementById('ph');ph?.focus();ph?.setAttribute('aria-invalid','true');return}
+ const m=member(),t=cartTotals();const phone=normPhone(c.phone);
  const name=(m?m.name:c.name).trim()||'אורח/ת';
  if(phone&&!m&&phone.length>=9)S.members[phone]={name,stamps:0,free:0,hist:[],last:[],fav:[]};
  const mm=S.members[phone];if(mm&&t.disc)mm.free=0;
@@ -990,7 +1005,7 @@ function tourShow(){document.querySelectorAll('.tour-hi').forEach(e=>e.classList
  document.getElementById('tourH').textContent=h;document.getElementById('tourP').textContent=t;
  document.getElementById('tourB').hidden=!tour.i;document.getElementById('tourF').textContent=tour.i===TOUR[tour.v].length-1?'סיימתי':'הבא';
  tourEl.hidden=false;const e=el();if(e){e.classList.add('tour-hi');e.scrollIntoView({block:'center',behavior:'smooth'})}}
-function tourStart(v){if(v==='owner')setView('owner');else if(innerWidth<=900)setView('customer');tour={v,i:0};tourShow()}
+function tourStart(v){if(v==='owner')setView('owner');else setView('customer');tour={v,i:0};tourShow()}
 function tourEnd(){if(tour)try{localStorage.setItem('chavaTour_'+tour.v,'1')}catch(e){}tour=null;tourShow()}
 const seen=v=>{try{return !!localStorage.getItem('chavaTour_'+v)}catch(e){return true}};
 document.getElementById('tourF').onclick=()=>{if(tour.i<TOUR[tour.v].length-1){tour.i++;tourShow()}else tourEnd()};
@@ -998,8 +1013,35 @@ document.getElementById('tourB').onclick=()=>{if(tour.i){tour.i--;tourShow()}};
 document.getElementById('tourX').onclick=tourEnd;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tour)tourEnd()});
 document.getElementById('tourO').onclick=()=>tourStart('owner');document.getElementById('tourS').onclick=()=>tourStart('owner');
-vO.addEventListener('click',()=>{if(!tour&&!seen('owner'))tourStart('owner')});
-setTimeout(()=>{if(tour)return;if(innerWidth>900){if(!seen('owner'))tourStart('owner')}else if(!seen('customer'))tourStart('customer')},600);
+vO.addEventListener('click',()=>{if(!tour&&!seen('owner')&&document.body.classList.contains('unlocked'))tourStart('owner')});
+
+/* --- owner screen: only at #admin, behind a code kept (hashed) on this device --- */
+const isAdmin=()=>/^#admin\b/.test(location.hash)||new URLSearchParams(location.search).has('admin');
+const PINK='chavaPin';let pinStage=null,pinFirst='';
+async function hashPin(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('chava:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'x'+p}}
+const getPin=()=>{try{return localStorage.getItem(PINK)}catch(e){return null}};
+function lockUI(){const has=getPin();pinStage=has&&pinStage!=='new'&&pinStage!=='again'?'enter':(pinStage||'new');
+ document.getElementById('lockH').textContent=pinStage==='enter'?'כניסה לבעל העגלה':'בחירת קוד כניסה';
+ document.getElementById('lockP').textContent=pinStage==='enter'?'הקלד את הקוד שלך':pinStage==='new'?'בחר קוד של 4 ספרות לפחות. רק מי שיודע אותו יוכל להיכנס למסך הזה במכשיר הזה.':'הקלד את הקוד שוב לאישור';
+ document.getElementById('lockGo').textContent=pinStage==='enter'?'כניסה':pinStage==='new'?'המשך':'שמור קוד';
+ const pi=document.getElementById('pin');pi.value='';setTimeout(()=>pi.focus(),50)}
+function applyAdmin(){const a=isAdmin();document.body.classList.toggle('admin',a);
+ let un=false;try{un=a&&sessionStorage.getItem('chavaUnlocked')==='1'}catch(e){}
+ document.body.classList.toggle('unlocked',un);
+ if(a){setView(un?'owner':'owner');if(!un){pinStage=null;lockUI()}}else setView('customer')}
+document.getElementById('lockGo').onclick=async()=>{const pi=document.getElementById('pin'),v=pi.value.trim(),E=document.getElementById('lockE');E.textContent='';
+ if(!/^\d{4,8}$/.test(v)){E.textContent='הקוד צריך להיות 4 עד 8 ספרות';return}
+ if(pinStage==='enter'){if(await hashPin(v)!==getPin()){E.textContent='קוד שגוי';pi.value='';return}}
+ else if(pinStage==='new'){pinFirst=v;pinStage='again';lockUI();return}
+ else if(pinStage==='again'){if(v!==pinFirst){E.textContent='הקודים לא תואמים, נסה שוב';pinStage='new';lockUI();return}try{localStorage.setItem(PINK,await hashPin(v))}catch(e){}}
+ try{sessionStorage.setItem('chavaUnlocked','1')}catch(e){}pinStage=null;document.body.classList.add('unlocked');renderAll();
+ if(!seen('owner'))tourStart('owner')};
+document.getElementById('pin').onkeydown=e=>{if(e.key==='Enter')document.getElementById('lockGo').click()};
+document.getElementById('lockNow').onclick=()=>{try{sessionStorage.removeItem('chavaUnlocked')}catch(e){}applyAdmin()};
+document.getElementById('pinChg').onclick=()=>{try{sessionStorage.removeItem('chavaUnlocked')}catch(e){}document.body.classList.remove('unlocked');pinStage='new';lockUI()};
+addEventListener('hashchange',applyAdmin);
+applyAdmin();
+setTimeout(()=>{if(tour)return;if(isAdmin()){if(document.body.classList.contains('unlocked')&&!seen('owner'))tourStart('owner')}else if(!seen('customer'))tourStart('customer')},600);
 }
 </script>
 </body>
