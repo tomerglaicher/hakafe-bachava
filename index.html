@@ -415,7 +415,7 @@ const kwOf=m=>[...new Set([...String(m.name).split(/\s+/).map(norm).filter(w=>w.
 const MILK={regular:'חלב רגיל',soy:'חלב סויה',almond:'חלב שקדים',oat:'חלב שיבולת שועל'};
 const GOAL=8, KEY='chavaLive1';
 /* shared orders: fill in the Supabase project URL and anon public key to connect */
-const CLOUD_URL='',CLOUD_KEY='';
+const CLOUD_URL='https://mblitczbqpljojkrhegn.supabase.co',CLOUD_KEY='sb_publishable_-DLWvy4b-sy-Lq-4bxDyxA_NLfz3kMB';
 const CLOUD=!!(CLOUD_URL&&CLOUD_KEY);
 const SHARED=['hidden','groups','itemGroups','edits','recipes','feat','happy','photos','custom','nextProd','inv'];
 let sb=null,cloudReady=null,ownerLive=false,pollT=null,saveT=null,lastSettings='';
